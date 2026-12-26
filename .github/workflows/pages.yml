@@ -1,0 +1,49 @@
+name: Validate and publish TeslaCam Web
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+      - name: Validate static source
+        run: |
+          node --check dist/app.js
+          node --check dist/demo-data.js
+          node --check dist/vendor/mediabunny.min.mjs
+          node --check dist/vendor/mediabunny.worker.js
+          test -s dist/index.html
+          test -s dist/style.css
+          test -s dist/vendor/MEDIABUNNY-LICENSE.txt
+          grep -q "connect-src 'none'" dist/index.html
+          touch dist/.nojekyll
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
