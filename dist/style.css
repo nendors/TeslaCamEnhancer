@@ -11,3 +11,86 @@
 .trim-readouts{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;text-align:center;margin:10px 0 12px}.trim-readouts div{padding:8px 2px;background:#141b23;border-radius:9px;min-width:0}.trim-readouts span{display:block;color:var(--s);font-size:13px}.trim-readouts strong{display:block;font-size:16px;font-variant-numeric:tabular-nums}.trim-duration strong{color:var(--accent)}.trim-actions button{padding:8px;font-size:14px;min-height:42px}.stamp-summary{display:flex;align-items:center;justify-content:space-between;gap:8px}.stamp-summary label{font-size:15px}#advanced{margin-top:14px;border-top:1px solid var(--line);padding-top:13px}#advanced summary{cursor:pointer;font-size:15px;color:var(--accent);font-weight:650;min-height:34px}#advanced summary:focus-visible{outline:2px solid var(--accent)}.advanced-body{padding-top:6px}.advanced-body h3{margin:0;font-size:15px}.output-summary{font-size:15px;line-height:1.5;color:#e9f6f2;margin:5px 0 12px;font-weight:600}#thumbStatus:empty{display:none}#timeEditor{margin-top:5px}.trim-track[aria-disabled=true]{opacity:.5;cursor:default}@media(max-width:400px){main{padding-top:16px}.panel{padding:13px}.preview{padding:8px}.trim-track{height:58px}.trim-actions button{font-size:13px}.trim-readouts strong{font-size:14px}}
 
 .trim-shade{position:absolute;top:0;bottom:0;background:#080c12a6;pointer-events:none;border-radius:5px}#trimBefore{left:0;width:0}#trimAfter{right:0;width:0}
+
+/* v0.3 — viewport-sized editor. Only detailed modal panels scroll. */
+html,body{min-height:100%;margin:0}
+body{overscroll-behavior:contain}
+main{max-width:1450px;height:100vh;height:100dvh;min-height:500px;padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(5px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));display:flex;flex-direction:column;gap:7px}
+header{flex:none;min-height:34px;gap:5px}
+h1{font-size:clamp(20px,5.4vw,30px);letter-spacing:-.55px;margin:0;white-space:nowrap}
+.header-actions{display:flex;gap:5px;align-items:center}
+.badge{font-size:11px;padding:4px 7px}
+.icon-button{background:#2a3542;color:#e9f4f0;border:1px solid #435160;border-radius:9px;min-height:32px;min-width:32px;padding:0;font-size:17px}
+.workspace{display:flex;flex-direction:column;flex:1;min-height:0;gap:6px}
+.panel{margin:0;padding:8px;border-radius:12px}
+.preview{flex:1;min-height:150px;display:flex;flex-direction:column;gap:5px}
+.screen{flex:1;min-height:50px;aspect-ratio:auto!important;border-radius:8px}
+.screen canvas{min-height:0;max-height:100%;position:absolute;inset:0}
+.empty{gap:3px;padding:6px}.cam{font-size:24px}.empty strong{font-size:15px}.empty span{font-size:11px}
+.player{margin:0;gap:6px;min-height:31px}
+.player .small{min-height:32px;padding:4px 11px}
+.player input{height:24px;margin:0}
+.player time{font-size:11px}
+.fileInfo{height:15px;line-height:15px;padding:0;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row{gap:6px}
+.preview .row button,.preview .pick{min-height:38px;padding:5px 8px;font-size:13px}
+.trim-panel{flex:none}
+.section-head{margin:0 0 5px;min-height:25px}
+h2,section:not(.preview) h2{font-size:15px;margin:0}
+.textbutton{min-height:29px;font-size:12px;padding:2px 4px;touch-action:manipulation}
+.trim-track{height:42px;margin:3px 14px 5px;touch-action:none}
+.trim-handle{width:30px;top:-3px;bottom:-3px}
+.trim-readouts{margin:5px 0;gap:5px}
+.trim-readouts div{padding:3px 1px;display:flex;flex-direction:column;justify-content:center;min-height:30px}
+.trim-readouts span{font-size:10px;line-height:13px}
+.trim-readouts strong{font-size:13px;line-height:16px}
+.trim-actions button{min-height:32px;padding:3px 4px;font-size:12px}
+#trimHint{display:none}#thumbStatus{margin:4px 0 0;font-size:10px}
+.mode-panel{flex:none}
+.presets{margin:0 0 3px;gap:5px}
+.presets button{min-height:34px;font-size:12px;padding:4px}
+.stamp-summary{gap:4px;min-height:28px}
+.stamp-summary label{font-size:13px;min-height:30px}
+.stamp-summary label input{width:18px;height:18px;margin:0}
+#stampSummary{font-size:11px;line-height:14px;margin:0;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.export{flex:none}
+.output-summary{font-size:12px;line-height:15px;margin:0 0 3px}
+#status{min-height:0;font-size:11px;line-height:15px;margin:0 0 5px;overflow-wrap:anywhere}
+.export-actions{display:flex;gap:6px}
+.export-actions button{min-height:39px;margin:0;padding:6px;font-size:14px}
+.export-actions .secondary{flex:0 0 66px}
+.export progress{display:block;height:6px;margin:0 0 4px}
+.result-actions{margin-top:5px}
+.result-actions button,.result-actions a{min-height:36px;font-size:13px;padding:5px 6px}
+footer{flex:none;margin:0;line-height:12px;font-size:10px}
+dialog{width:min(92vw,480px);max-width:none;max-height:85vh;max-height:85dvh;border:1px solid #455463;border-radius:17px;color:#eef2f6;background:#1b222c;padding:15px;overflow:auto;overscroll-behavior:contain}
+dialog::backdrop{background:#060a10bf}
+.dialog-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}.dialog-head h2{font-size:19px}
+#advanced{margin:auto;padding:15px;border:1px solid #455463}
+#timeEditor{margin:auto}
+#resultVideo{max-height:55dvh;margin:0;object-fit:contain;background:#000}
+@media(max-height:720px) and (max-width:759px){
+ main{gap:5px}.workspace{gap:5px}.panel{padding:6px}.preview{gap:4px}.trim-track{height:38px}.trim-actions button{min-height:30px}.presets button{min-height:32px}.export-actions button{min-height:36px}footer{display:none}
+}
+@media(max-height:590px) and (max-width:759px){
+ main{min-height:490px;gap:4px;padding-top:5px;padding-bottom:5px}.workspace{gap:4px}.panel{padding:5px}.preview{min-height:112px}.trim-track{height:32px}.trim-readouts div{min-height:27px}.trim-actions button{min-height:28px}.stamp-summary{min-height:25px}.stamp-summary label{min-height:25px}.preview .row button,.preview .pick{min-height:32px}.player{min-height:26px}.player .small{min-height:26px}.fileInfo{font-size:10px;height:13px;line-height:13px}
+}
+@media(min-width:760px), (orientation:landscape) and (min-width:620px){
+ main{min-height:395px;gap:10px;padding:12px max(14px,env(safe-area-inset-right)) 8px max(14px,env(safe-area-inset-left))}
+ .workspace{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(285px,.85fr);grid-template-rows:auto auto minmax(0,1fr);gap:10px}
+ .preview{grid-column:1;grid-row:1/4;min-height:0;padding:10px;gap:8px}
+ .trim-panel{grid-column:2;grid-row:1}.mode-panel{grid-column:2;grid-row:2}.export{grid-column:2;grid-row:3;align-self:start}
+ .trim-track{height:55px}.panel:not(.preview){padding:10px}
+ .player .small,.preview .row button,.preview .pick,.presets button,.trim-actions button{min-height:40px}
+ .section-head{margin-bottom:8px}.trim-readouts{margin:9px 0}.trim-readouts div{padding:5px}.trim-readouts strong{font-size:16px}
+ .output-summary{font-size:13px}.export-actions button{min-height:43px}.result-actions button,.result-actions a{min-height:40px}
+}
+@media(orientation:landscape) and (max-height:470px) and (min-width:620px){
+ main{padding-top:5px;min-height:350px;gap:4px}.workspace{gap:5px}.panel:not(.preview){padding:5px}.section-head{margin-bottom:2px}.trim-track{height:30px}.trim-readouts{margin:3px 0}.trim-readouts div{padding:2px}.trim-readouts strong{font-size:13px}.presets button,.trim-actions button{min-height:28px}.export-actions button{min-height:30px}.result-actions button,.result-actions a{min-height:28px}footer{display:none}
+}
+
+.export:has(#result:not([hidden])) .export-actions{display:none}
+.result-actions #again,.result-actions #share{flex:0 0 auto;min-width:43px}
+
+.trim-readouts .trim-point{padding:3px 1px;background:#253a3a;border:1px solid #3c6660;border-radius:8px;min-width:0;min-height:32px;flex-direction:column;gap:0;color:#e8f8f2}.trim-point:disabled{opacity:.7}.trim-readouts .trim-point span{color:#acd9cd}.trim-readouts .trim-point strong{white-space:nowrap}.trim-readouts .trim-duration{align-self:stretch}
+@media(orientation:landscape) and (max-height:470px) and (min-width:620px){#stampSummary{display:none}.trim-readouts .trim-point{min-height:29px}.header-actions .icon-button{min-height:30px}}
