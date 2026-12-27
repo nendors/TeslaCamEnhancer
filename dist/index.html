@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="color-scheme" content="dark"><meta name="theme-color" content="#11151b"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; media-src 'self' blob:; img-src 'self' blob: data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"><title>TeslaCam 本地视频增强</title><link rel="stylesheet" href="style.css?v=0.3"></head>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="color-scheme" content="dark"><meta name="theme-color" content="#11151b"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; media-src 'self' blob:; img-src 'self' blob: data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"><title>TeslaCam 本地视频增强</title><link rel="stylesheet" href="style.css?v=0.4"></head>
 <body><main>
 <header><div><h1>TeslaCam <span>视频增强</span></h1></div><div class="header-actions"><span class="badge">本机处理</span><button id="helpOpen" class="icon-button" type="button" aria-label="操作帮助">?</button></div></header>
 <div class="workspace">
@@ -20,7 +20,7 @@
 <div id="thumbStatus" class="hint" aria-live="polite"></div>
 </section>
 <section class="panel mode-panel"><div class="section-head"><h2>画面增强</h2><button id="advancedOpen" class="textbutton" type="button">高级设置 ⚙</button></div>
-<div class="presets"><button data-preset="day">日间增强</button><button data-preset="night" class="active">夜间提亮</button><button data-preset="original">原始画面</button></div>
+<div class="presets"><button data-preset="day">日间增强</button><button data-preset="night">夜间增强</button><button data-preset="original" class="active">原始画面</button></div>
 <div class="stamp-summary"><label class="toggle"><input type="checkbox" id="stamp" checked> 时间水印</label><button id="calibrate" class="textbutton">校准时间</button></div>
 <p id="stampSummary" class="hint">选择视频后自动读取文件名时间。</p>
 </section>
@@ -28,15 +28,15 @@
 <dialog id="advanced" aria-labelledby="advancedTitle"><div class="dialog-head"><h2 id="advancedTitle">高级设置</h2><button class="icon-button" data-close="advanced" type="button" aria-label="关闭高级设置">×</button></div>
 <div class="advanced-body">
 <div class="section-head"><h3>画面参数</h3><button id="reset" class="textbutton">重置</button></div>
-<div id="sliders"></div><p class="hint">预览与导出使用同一套像素调整。</p>
+<div id="sliders"></div><p class="hint">夜间模式保留黑位、提亮暗部、保护车灯并轻度降噪；增强不能恢复原片没有记录的细节。预览与导出使用同一套调整。</p>
 <div class="settings"><label for="corner">水印位置<select id="corner"><option value="bl">左下角</option><option value="br">右下角</option><option value="tl">左上角</option><option value="tr">右上角</option></select></label><label for="font">水印大小<select id="font"><option value="0.033">小</option><option value="0.045" selected>适中</option><option value="0.059">大</option></select></label></div>
 <label for="encoding">编码方式<select id="encoding"><option value="auto" selected>自动（优先直接编码，MP4优先）</option><option value="realtime">兼容模式（实时编码）</option></select></label>
-<label for="quality">输出分辨率<select id="quality"><option value="original">原始（最高 1080p）</option><option value="720" selected>720p（推荐手机）</option><option value="480">480p（更小）</option></select></label>
+<label for="quality">输出分辨率<select id="quality"><option value="original" selected>原始分辨率（默认）</option><option value="720">720p（手机兼容）</option><option value="480">480p（更小）</option></select></label><p class="hint" id="resolutionHint">默认保留视频原始像素尺寸。</p>
 </div><button class="primary full" type="button" data-close="advanced">完成</button></dialog>
 <section class="panel export" aria-label="输出视频">
-<p id="outputSummary" class="output-summary">默认：720p · 动态时间水印 · 夜间提亮</p>
+<p id="outputSummary" class="output-summary">默认：原始分辨率 · 动态时间水印 · 原始画面</p>
 <progress id="progress" max="1" value="0" hidden></progress><p id="status" aria-live="polite">先选择视频。</p><div class="export-actions"><button id="export" class="primary full" disabled>导出增强视频</button><button id="cancel" class="secondary full" hidden>取消</button></div><div id="result" class="row result-actions" hidden><button id="resultOpen" class="secondary" type="button">预览成片</button><a id="download" class="primary">保存文件</a><button id="share" class="secondary" hidden>分享</button><button id="again" class="secondary" type="button">重导</button></div></section></div>
 <dialog id="resultDialog" aria-labelledby="resultTitle"><div class="dialog-head"><h2 id="resultTitle">成片预览</h2><button class="icon-button" data-close="resultDialog" type="button" aria-label="关闭成片预览">×</button></div><video id="resultVideo" controls playsinline></video><button class="primary full" type="button" data-close="resultDialog">完成</button></dialog>
-<dialog id="helpDialog" aria-labelledby="helpTitle"><div class="dialog-head"><h2 id="helpTitle">操作帮助</h2><button class="icon-button" data-close="helpDialog" type="button" aria-label="关闭帮助">×</button></div><p class="hint">拖动时间轴两端的绿色手柄截取片段；点时间轴定位，使用开始和结束按钮精确裁剪。夜间提亮、日间增强可直接应用。录像全程在本机处理。</p>
+<dialog id="helpDialog" aria-labelledby="helpTitle"><div class="dialog-head"><h2 id="helpTitle">操作帮助</h2><button class="icon-button" data-close="helpDialog" type="button" aria-label="关闭帮助">×</button></div><p class="hint">拖动时间轴两端的绿色手柄截取片段；点时间轴定位，使用开始和结束按钮精确裁剪。默认原始画面，夜间增强和日间增强可按需选择。夜间模式保护高光、提亮暗部，不使用跨帧降噪。录像全程在本机处理。</p>
 <div class="hint" id="codec">检测设备编码能力…</div><p class="hint">输出无声视频，适用于通常无声的 TeslaCam 录像。优先直接编码，不支持时使用实时兼容编码；请保持页面前台。水印使用原录像时间，即使截取也不会从零开始。事故取证请保留原始录像；本页为独立工具，与 Tesla 无官方关联。</p><button class="primary full" type="button" data-close="helpDialog">知道了</button></dialog>
-<footer>录像不上传 · v0.3</footer></main><script src="demo-data.js" defer></script><script src="app.js?v=0.3" defer></script></body></html>
+<footer>录像不上传 · v0.4</footer></main><script src="demo-data.js" defer></script><script src="enhance.js?v=0.4" defer></script><script src="app.js?v=0.4" defer></script></body></html>
