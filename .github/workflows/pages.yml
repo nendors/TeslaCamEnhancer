@@ -23,7 +23,8 @@ jobs:
         run: |
           node --check dist/app.js
           node --check dist/enhance.js
-          node --test tests/enhance.test.cjs
+          node --check dist/watermark.js
+          node --test tests/*.test.cjs
           node --check dist/demo-data.js
           node --check dist/vendor/mediabunny.min.mjs
           node --check dist/vendor/mediabunny.worker.js
