@@ -35,10 +35,10 @@ function harness(){
  };
  globalThis.api={
   importFiles:files=>$('file').onchange({target:{files,value:''}}),
-  wait:()=>new Promise(r=>setTimeout(r,15)),pickRelated,renderClipList,
+  wait:()=>new Promise(r=>setTimeout(r,15)),renderClipList,selectNames:(names)=>{batchSelected=new Set(clips.filter(r=>names.includes(r.file.name)).map(r=>r.file));renderClipList()},
   choose:async f=>{await loadFile(f);await new Promise(r=>setTimeout(r,15))},
   getSelected:()=>[...batchSelected].map(f=>f.name),
-  openBatch:()=>$('batchOpen').onclick(),confirmBatch:()=>{$('batchTimeCheck').checked=true;$('batchTimeCheck').onchange();return $('batchStart').onclick()},
+  openBatch:()=>$('batchOpen').onclick(),confirmBatch:()=>$('batchStart').onclick(),
   results:()=>batchResults,clearBatch:()=>$('batchClear').onclick(),
   confirm:()=>$('confirmTime').onclick(),exportSingle:()=>$('export').onclick(),
   selectTrim:(a,b)=>{setTrim('start',a);setTrim('end',b)},state:()=>({confirmedTime,batchRunning,loadedCurrent,busy})
@@ -47,36 +47,47 @@ function harness(){
 }
 const f=(name)=>new File(['original bytes'],name,{type:'video/mp4'});
 const names=['2026-12-30_23-59-59-front.mp4','2026-12-30_23-59-59-back.mp4','2026-12-30_23-59-59-left_repeater.mp4','2026-12-30_23-59-59-right_repeater.mp4'];
-test('single clip requires confirmation, trim preserves source offset and sidecar, next file resets confirmation',async()=>{
+test('known filename needs no time confirmation, trim preserves source offsets, unknown file is blocked',async()=>{
  const h=harness(),one=f(names[0]),two=f('unknown.mp4');
- await h.api.choose(one);assert.equal(h.api.state().loadedCurrent,true);assert.equal(h.get('export').disabled,true);
- h.api.confirm();assert.equal(h.get('export').disabled,false);h.api.selectTrim(1,1.5);await h.api.exportSingle();
- assert.equal(h.trace.length,1);assert.equal(h.trace[0].start,1);assert.equal(h.trace[0].end,1.5);assert.equal(h.trace[0].confirmed,true);
- const record=JSON.parse(await h.blobs.get(h.get('recordDownload').href).text());assert.equal(record.time.clipStartLocal,'2026-12-31 00:00:00.000');assert.equal(record.source.name,one.name);
+ await h.api.choose(one);assert.equal(h.api.state().loadedCurrent,true);assert.equal(h.get('export').disabled,false);
+ assert.equal(h.api.state().confirmedTime,false);h.api.selectTrim(1,1.5);await h.api.exportSingle();
+ assert.equal(h.trace.length,1);assert.equal(h.trace[0].start,1);assert.equal(h.trace[0].end,1.5);assert.equal(h.trace[0].confirmed,false);
+ const record=JSON.parse(await h.blobs.get(h.get('recordDownload').href).text());assert.equal(record.time.clipStartLocal,'2026-12-31 00:00:00.000');assert.equal(record.time.provenance,'filename-auto-unverified');assert.equal(record.time.confirmedByUser,false);assert.equal(record.source.name,one.name);
  await h.api.choose(two);assert.equal(h.api.state().confirmedTime,false);assert.equal(h.get('export').disabled,true);
  assert.equal(await one.text(),'original bytes');
 });
 test('four simultaneous views are separate full-range jobs with each original filename and watermark',async()=>{
  const h=harness(),files=names.map(f);h.api.importFiles(files);await h.api.wait();
- h.api.pickRelated('same-time');assert.equal(h.api.getSelected().length,4);h.api.openBatch();assert.equal(h.get('batchStart').disabled,true);
+ h.api.selectNames(names);assert.equal(h.api.getSelected().length,4);h.api.openBatch();assert.equal(h.get('batchStart').disabled,false);
  await h.api.confirmBatch();assert.equal(h.trace.length,4);assert.equal(h.api.results().length,4);
  assert.equal(h.api.state().batchRunning,false);assert.equal(h.api.state().busy,false);
- for(const r of h.api.results()){assert.ok(r.url);const j=JSON.parse(await h.blobs.get(r.recordUrl).text());assert.equal(j.source.name,r.name);assert.equal(j.time.provenance,'filename-confirmed-by-user');assert.equal(j.time.timezone,'UTC+08:00');assert.equal(j.selection.startSeconds,0);assert.equal(j.selection.endExclusiveSeconds,2);assert.equal(j.processing.preset,'original');}
+ for(const r of h.api.results()){assert.ok(r.url);const j=JSON.parse(await h.blobs.get(r.recordUrl).text());assert.equal(j.source.name,r.name);assert.equal(j.time.provenance,'filename-auto-unverified');assert.equal(j.time.confirmedByUser,false);assert.equal(j.time.timezone,'UTC+08:00');assert.equal(j.selection.startSeconds,0);assert.equal(j.selection.endExclusiveSeconds,2);assert.equal(j.processing.preset,'original');}
  assert.equal(h.api.getSelected().length,0);h.api.clearBatch();assert.equal(h.api.results().length,0);
 });
 test('partial failure retains successful outputs and leaves failed selection for retry',async()=>{
- const h=harness();h.env.failRight=true;h.api.importFiles(names.map(f));await h.api.wait();h.api.pickRelated('same-time');h.api.openBatch();await h.api.confirmBatch();
+ const h=harness();h.env.failRight=true;h.api.importFiles(names.map(f));await h.api.wait();h.api.selectNames(names);h.api.openBatch();await h.api.confirmBatch();
  assert.equal(h.api.results().filter(x=>x.url).length,3);assert.equal(h.api.results().filter(x=>x.error).length,1);assert.deepEqual(Array.from(h.api.getSelected()),[names[3]]);
 });
 test('cancel stops later clips without claiming completed or losing earlier output',async()=>{
- const h=harness();h.env.cancelAfter=2;h.api.importFiles(names.map(f));await h.api.wait();h.api.pickRelated('same-time');h.api.openBatch();await h.api.confirmBatch();
+ const h=harness();h.env.cancelAfter=2;h.api.importFiles(names.map(f));await h.api.wait();h.api.selectNames(names);h.api.openBatch();await h.api.confirmBatch();
  assert.equal(h.trace.length,2);assert.equal(h.api.results().filter(x=>x.url).length,1);assert.equal(h.api.results().filter(x=>x.error).length,3);assert.equal(h.api.state().batchRunning,false);
 });
 test('duplicate output basenames are blocked before starting the batch',async()=>{
- const h=harness();h.api.importFiles([f(names[0]),f(names[0])]);await h.api.wait();h.api.pickRelated('same-time');
+ const h=harness();h.api.importFiles([f(names[0]),f(names[0])]);await h.api.wait();h.api.selectNames(names);
  assert.equal(h.api.getSelected().length,2);h.api.openBatch();assert.match(h.get('batchSelection').textContent,/同名录像/);assert.equal(h.get('batchConfirm').open,undefined);assert.equal(h.trace.length,0);
 });
 test('too-large source is not encoded in batch and leaves it selected for a narrower crop',async()=>{
- const h=harness(),large=f(names[0]);large.testDuration=181;h.api.importFiles([large]);await h.api.wait();h.api.pickRelated('same-time');h.api.openBatch();await h.api.confirmBatch();
+ const h=harness(),large=f(names[0]);large.testDuration=181;h.api.importFiles([large]);await h.api.wait();h.api.selectNames(names);h.api.openBatch();await h.api.confirmBatch();
  assert.equal(h.trace.length,0);assert.match(h.api.results()[0].error,/安全上限/);assert.equal(h.api.getSelected().length,1);
+});
+
+test('only manually ticked clips enter batch; no adjacent or time group selection',async()=>{
+ const h=harness(),files=names.map(f);h.api.importFiles(files);await h.api.wait();assert.equal(h.api.getSelected().length,0);
+ h.api.selectNames([names[2]]);h.api.openBatch();await h.api.confirmBatch();assert.equal(h.trace.length,1);assert.equal(h.trace[0].name,names[2]);
+});
+test('unknown timestamp may be manually set; valid filename never needs save',async()=>{
+ const h=harness();await h.api.choose(f('unknown.mov'));assert.equal(h.get('export').disabled,true);
+ h.get('start').value='2001-01-01T00:00:00';h.get('start').fire('input');assert.equal(h.get('export').disabled,true);
+ h.api.confirm();assert.equal(h.get('export').disabled,false);await h.api.exportSingle();
+ const j=JSON.parse(await h.blobs.get(h.get('recordDownload').href).text());assert.equal(j.time.provenance,'user-calibrated');
 });

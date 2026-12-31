@@ -18,23 +18,19 @@ function offsetLabel(v){const m=String(v).match(/^([+-])(\d{2}):(\d{2})$/);if(!m
 function timestamp(t,seconds){if(!Number.isFinite(t)||!Number.isFinite(seconds))return '';const d=new Date(t+Math.floor(Math.max(0,seconds)+1e-7)*1000);return Number.isNaN(d.valueOf())||d.getUTCFullYear()>9999?'':d.toISOString().slice(0,19).replace('T',' ');}
 function preciseTimestamp(t,seconds){if(!Number.isFinite(t)||!Number.isFinite(seconds))return null;const d=new Date(t+Math.round(Math.max(0,seconds)*1000));return Number.isNaN(d.valueOf())||d.getUTCFullYear()>9999?null:d.toISOString().slice(0,23).replace('T',' ')}
 function orderedFiles(files){return [...files].map((file,index)=>({file,index,...fileInfo(file.name)})).sort((a,b)=>Number(!a.time)-Number(!b.time)||a.time.localeCompare(b.time)||a.camera.localeCompare(b.camera)||a.index-b.index)}
-// Same-time views use exact filename timestamp; no interpolation or missing clip fabrication.
-function initialClip(rows){return rows.filter(r=>r.time&&r.camera==='front').at(-1)||rows.filter(r=>r.time).at(-1)||rows[0]||null}
-function relatedClips(rows,current,kind,limit=12){
- const anchor=rows.find(r=>r.file===current);if(!anchor?.time||anchor.camera==='unknown')return [];
- if(kind==='same-time')return rows.filter(r=>r.time===anchor.time&&r.camera!=='unknown').slice(0,limit);
- if(kind==='near-all'){
-  const times=[...new Set(rows.filter(r=>r.time&&r.camera!=='unknown').map(r=>r.time))].sort(),i=times.indexOf(anchor.time),ordered=[anchor.time,times[i-1],times[i+1]].filter(Boolean);
-  return ordered.flatMap(t=>rows.filter(r=>r.time===t&&r.camera!=='unknown')).slice(0,limit);
- }
- const timeline=rows.filter(r=>r.time&&r.camera===anchor.camera),i=timeline.indexOf(anchor);
- return i<0?[]:timeline.slice(Math.max(0,i-1),i+2);
+// Preview only the first explicitly imported file; sorting is presentation only.
+function initialClip(rows){return rows.reduce((first,row)=>!first||row.index<first.index?row:first,null)}
+function provenance({filenameTime,chosenTime,confirmed,demo=false}){
+ const chosen=parseStart(chosenTime),nameTime=parseStart(filenameTime);if(chosen===null)return 'unconfirmed';
+ const fromName=nameTime!==null&&nameTime===chosen;
+ if(demo&&(confirmed||fromName))return 'synthetic-demo';
+ if(confirmed)return fromName?'filename-confirmed-by-user':'user-calibrated';
+ return fromName?'filename-auto-unverified':'unconfirmed';
 }
-function provenance({filenameTime,chosenTime,confirmed,demo=false}){if(!confirmed||parseStart(chosenTime)===null)return 'unconfirmed';if(demo)return 'synthetic-demo';return filenameTime&&parseStart(filenameTime)===parseStart(chosenTime)?'filename-confirmed-by-user':'user-calibrated';}
 function manifest({file,range,start,offset,confirmed,demo,stamped,settings,preset,output,mode,width,height,style,corner,font,sourceDuration}){
  const info=fileInfo(file.name),base=parseStart(start),timeSource=provenance({filenameTime:info.time,chosenTime:start,confirmed,demo});
- return {schema:'teslacam-derivative-v1',toolVersion:'0.6',notice:'处理副本，非原始录像；文件名和手工输入均非独立时间鉴定。请保留原文件。',syntheticDemo:!!demo,source:{name:file.name,sizeBytes:file.size,durationSeconds:sourceDuration,camera:info.camera,filenameLocalTime:info.time||null},time:{provenance:timeSource,confirmedByUser:!!confirmed,recordingStartLocal:base===null?null:start,timezone:offsetLabel(offset),watermarkEnabled:!!stamped,clipStartLocal:stamped&&confirmed?preciseTimestamp(base,range.start):null,clipEndExclusiveLocal:stamped&&confirmed?preciseTimestamp(base,range.end):null},selection:{startSeconds:range.start,endExclusiveSeconds:range.end},processing:{preset,enhancement:{...settings},watermark:{enabled:!!stamped,style,corner,font},outputWidth:width,outputHeight:height,reencoded:true,audioRemoved:true,encodingMode:mode,boundaries:mode==='兼容实时编码'?'approximate':'source-timeline-sampled-30fps'},output};
+ return {schema:'teslacam-derivative-v1',toolVersion:'0.6.1',notice:'处理副本，非原始录像；文件名和手工输入均非独立时间鉴定。请保留原文件。',syntheticDemo:!!demo,source:{name:file.name,sizeBytes:file.size,durationSeconds:sourceDuration,camera:info.camera,filenameLocalTime:info.time||null},time:{provenance:timeSource,confirmedByUser:!!confirmed,recordingStartLocal:base===null?null:start,timezone:offsetLabel(offset),watermarkEnabled:!!stamped,clipStartLocal:stamped&&timeSource!=='unconfirmed'&&offsetLabel(offset)?preciseTimestamp(base,range.start):null,clipEndExclusiveLocal:stamped&&timeSource!=='unconfirmed'&&offsetLabel(offset)?preciseTimestamp(base,range.end):null},selection:{startSeconds:range.start,endExclusiveSeconds:range.end},processing:{preset,enhancement:{...settings},watermark:{enabled:!!stamped,style,corner,font},outputWidth:width,outputHeight:height,reencoded:true,audioRemoved:true,encodingMode:mode,boundaries:mode==='兼容实时编码'?'approximate':'source-timeline-sampled-30fps'},output};
 }
-const api={parseStart,fileInfo,offsetLabel,timestamp,orderedFiles,initialClip,relatedClips,provenance,manifest};
+const api={parseStart,fileInfo,offsetLabel,timestamp,orderedFiles,initialClip,provenance,manifest};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.TeslaEvidence=Object.freeze(api);
 })(globalThis);

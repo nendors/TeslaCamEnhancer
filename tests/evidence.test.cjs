@@ -14,17 +14,13 @@ test('explicit time offset validation and date rollover independent of device ti
  for(const v of ['+14:15','-12:15','+08:60','GMT',''])assert.equal(e.offsetLabel(v),null);
  assert.equal(e.offsetLabel('-05:30'),'UTC-05:30');
 });
-test('sort by time and group exact four camera views, not adjacent timestamps',()=>{
- const f=(name)=>({name});
- const rows=e.orderedFiles(['2026-12-30_12-01-00-front.mp4','2026-12-30_12-00-00-right_repeater.mp4','2026-12-30_12-00-00-back.mp4','2026-12-30_11-59-00-front.mp4','2026-12-30_12-00-00-front.mp4','2026-12-30_12-00-00-left_repeater.mp4','random.mp4'].map(f));
- assert.equal(rows[0].time,'2026-12-30T11:59:00');assert.equal(rows.at(-1).time,'');
- const front=rows.find(r=>r.time==='2026-12-30T12:00:00'&&r.camera==='front');
- assert.deepEqual(e.relatedClips(rows,front.file,'same-time').map(r=>r.camera).sort(),['front','left_repeater','rear','right_repeater']);
- assert.deepEqual(e.relatedClips(rows,front.file,'neighbors').map(r=>r.time),['2026-12-30T11:59:00','2026-12-30T12:00:00','2026-12-30T12:01:00']);
+test('sort for display only; first source remains the first explicitly selected',()=>{
+ const first={name:'2026-12-30_12-01-00-back.mp4'},other={name:'2026-12-30_11-59-00-front.mp4'};
+ const rows=e.orderedFiles([first,other]);assert.equal(rows[0].file,other);assert.equal(e.initialClip(rows).file,first);assert.equal(e.relatedClips,undefined);
 });
 test('provenance distinguishes filename, calibration, unconfirmed and synthetic demo',()=>{
  const filenameTime='2026-12-30T23:59:59';
- assert.equal(e.provenance({filenameTime,chosenTime:filenameTime,confirmed:false}),'unconfirmed');
+ assert.equal(e.provenance({filenameTime,chosenTime:filenameTime,confirmed:false}),'filename-auto-unverified');
  assert.equal(e.provenance({filenameTime,chosenTime:filenameTime,confirmed:true}),'filename-confirmed-by-user');
  assert.equal(e.provenance({filenameTime,chosenTime:'2026-12-31T00:00:01',confirmed:true}),'user-calibrated');
  assert.equal(e.provenance({filenameTime,chosenTime:filenameTime,confirmed:true,demo:true}),'synthetic-demo');
@@ -34,12 +30,7 @@ test('manifest associates processed copy with source, exact trim offsets, timezo
  assert.equal(result.source.name,'2026-12-30_23-59-59-front.mp4');assert.equal(result.time.clipStartLocal,'2026-12-31 00:00:00.200');assert.equal(result.time.clipEndExclusiveLocal,'2026-12-31 00:00:01.500');
  assert.equal(result.time.timezone,'UTC+08:00');assert.equal(result.processing.boundaries,'approximate');assert.equal(result.processing.reencoded,true);assert.equal(result.processing.audioRemoved,true);assert.equal(result.processing.enhancement.brightness,0);
 });
-test('latest front is the initial preview, nearby time groups include all views up to the selection cap',()=>{
- const names=['11-59-00','12-00-00','12-01-00','12-02-00'].flatMap(t=>['front','back','left_repeater','right_repeater'].map(c=>'2026-12-30_'+t+'-'+c+'.mp4'));
- const rows=e.orderedFiles(names.map(name=>({name})));
- assert.equal(e.initialClip(rows).file.name,'2026-12-30_12-02-00-front.mp4');
- const anchor=rows.find(r=>r.time==='2026-12-30T12:00:00'&&r.camera==='front');
- const near=e.relatedClips(rows,anchor.file,'near-all');
- assert.equal(near.length,12);assert.equal(near.filter(r=>r.time==='2026-12-30T12:00:00').length,4);
- assert.equal(near.some(r=>r.time==='2026-12-30T12:02:00'),false);
+test('unknown or edited unsaved times are never automatically treated as valid',()=>{
+ assert.equal(e.provenance({filenameTime:'',chosenTime:'2026-12-30T23:59:59',confirmed:false}),'unconfirmed');
+ assert.equal(e.provenance({filenameTime:'2026-12-30T23:59:59',chosenTime:'2026-12-30T23:59:58',confirmed:false}),'unconfirmed');
 });

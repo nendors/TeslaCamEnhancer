@@ -25,16 +25,20 @@ function validVideo(){return loadedCurrent&&source.readyState>=2&&Number.isFinit
 function trimDuration(){return Math.max(0,trimEnd-trimStart)}
 function isFull(){return validVideo()&&trimStart<.001&&Math.abs(trimEnd-source.duration)<.001}
 function updatePlayer(t=source.currentTime){if(!validVideo())return;$('seek').value=t;$('position').textContent=precise(t)+' / '+timeText(source.duration);$('trimPlayhead').style.left=clamp(t/source.duration*100,0,100)+'%'}
+function timeReady(){
+ const chosen=parseStart($('start').value),fromName=parseStart(filenameTime(file?.name||''));
+ return !!file&&chosen!==null&&!!evidence.offsetLabel(zoneSelect.value)&&(confirmedTime||(fromName!==null&&chosen===fromName));
+}
 function updateSummary(){
  const q=$('quality').value,qText=q==='original'?(validVideo()?'原始 '+source.videoWidth+'×'+source.videoHeight:'原始分辨率'):q+'p',presetNames={night:'夜间增强',day:'日间增强',original:'原始画面',custom:'自定义增强'};
  const stamped=$('stamp').checked,value=$('start').value,base=parseStart(value),zone=evidence.offsetLabel(zoneSelect.value);
  $('outputSummary').textContent=(validVideo()?precise(trimDuration())+' · ':'')+qText+' · '+presetNames[selectedPreset]+' · '+(stamped?'时间水印':'无水印');
- const prefix=isDemoFile?'示例 · ':confirmedTime?'已核对 · ':filenameTime(file?.name||'')?'文件名待核对 · ':'待填写 · ';
- $('stampSummary').textContent=!stamped?'已关闭水印。':base!==null?prefix+evidence.timestamp(base,trimStart)+' '+(zone||'时区未定'):'请选择录像并核对拍摄时间。';
+ const ready=timeReady(),prefix=isDemoFile?'示例 · ':confirmedTime?'手动设置 · ':ready?'文件名自动 · ':'待设置 · ';
+ $('stampSummary').textContent=!stamped?'已关闭水印。':base!==null?prefix+evidence.timestamp(base,trimStart)+' '+(zone||'时区未定'):'请选择录像，自动识别文件名时间。';
  $('stampSummary').title=$('stampSummary').textContent;
- $('calibrate').textContent=confirmedTime?'修改时间':'核对时间';$('calibrate').dataset.unconfirmed=String(!confirmedTime&&!!file);
+ $('calibrate').textContent=ready?'修改时间':'设置时间';$('calibrate').dataset.unconfirmed=String(!ready&&!!file);
  $('confirmTime').disabled=busy||batchRunning||!file||base===null||!zone;
- $('export').textContent=stamped&&!confirmedTime&&validVideo()?'请先核对时间':isFull()||!validVideo()?'导出录像副本':'导出选中片段';
+ $('export').textContent=stamped&&!ready&&validVideo()?'请先设置时间':isFull()||!validVideo()?'导出录像副本':'导出选中片段';
 }
 function updateTrim(){const d=validVideo()?source.duration:0,a=d?trimStart/d*100:0,b=d?trimEnd/d*100:100;$('trimStartHandle').style.left=a+'%';$('trimEndHandle').style.left=b+'%';$('trimSelection').style.left=a+'%';$('trimSelection').style.width=(b-a)+'%';$('trimBefore').style.width=a+'%';$('trimAfter').style.width=(100-b)+'%';$('trimStartText').textContent=precise(trimStart);$('trimEndText').textContent=precise(trimEnd);$('trimDurationText').textContent=precise(trimDuration());for(const [id,t] of [['trimStartHandle',trimStart],['trimEndHandle',trimEnd]]){const node=$(id);node.setAttribute('aria-valuemax',String(d));node.setAttribute('aria-valuenow',String(t));node.setAttribute('aria-valuetext',precise(t))}$('trimHint').textContent=trimDuration()>180.001?'请选择不超过3分钟的片段，原始视频可以更长。':'拖动两端调整范围，点击时间轴预览，或用播放点精确设定。';updateSummary();enableExport()}
 function setTrim(side,t,seek=false){if(!validVideo()||busy||batchRunning)return;const d=source.duration,min=Math.min(.5,d);if(side==='start')trimStart=clamp(t,0,Math.max(0,trimEnd-min));else trimEnd=clamp(t,Math.min(d,trimStart+min),d);updateTrim();if(seek){source.pause();source.currentTime=side==='start'?trimStart:Math.max(trimStart,Math.min(d-.001,trimEnd-.001))}}
@@ -56,7 +60,7 @@ document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>$(b.dataset.c
 ['start','zone','font','corner','stamp','stampStyle','encoding'].forEach(k=>$(k).addEventListener('input',()=>{if(k==='start'||k==='zone')confirmedTime=false;render();updateSummary();enableExport()}));
 function getMime(){if(!window.MediaRecorder||!canvas.captureStream)return null;for(const m of ['video/mp4;codecs=avc1.42E01E','video/mp4','video/webm;codecs=vp8','video/webm'])if(MediaRecorder.isTypeSupported(m))return m;return null}
 const mime=getMime(),fastCapable=typeof VideoEncoder==='function'&&typeof VideoDecoder==='function'&&typeof VideoFrame==='function';$('codec').textContent=fastCapable?'支持直接编解码接口，将优先尝试 MP4 直接编码，设备限制时尝试 WebM 或实时兼容模式。':mime?'此设备使用实时兼容模式（'+(mime.startsWith('video/mp4')?'MP4':'WebM')+'）。':'当前浏览器缺少编码能力；仍可预览。';
-function enableExport(){const ok=validVideo()&&trimDuration()>.001&&trimDuration()<=180.001,canEncode=$('encoding').value==='realtime'?!!mime:fastCapable||!!mime;$('export').disabled=busy||batchRunning||!ok||!canEncode||originalSizeBlocked||($('stamp').checked&&(!confirmedTime||parseStart($('start').value)===null||!evidence.offsetLabel(zoneSelect.value)))}
+function enableExport(){const ok=validVideo()&&trimDuration()>.001&&trimDuration()<=180.001,canEncode=$('encoding').value==='realtime'?!!mime:fastCapable||!!mime;$('export').disabled=busy||batchRunning||!ok||!canEncode||originalSizeBlocked||($('stamp').checked&&!timeReady())}
 function resize(){
  if(!source.videoWidth)return;
  const w=source.videoWidth,h=source.videoHeight,original=$('quality').value==='original';
@@ -73,17 +77,12 @@ function clearResult(){if($('resultDialog').open)$('resultDialog').close();$('re
 function resetThumbs(){for(const el of $('thumbs').children)el.replaceChildren();$('thumbStatus').textContent=''}
 function waitEvent(media,name,ms=4000){return new Promise((resolve,reject)=>{let timer;const clean=()=>{clearTimeout(timer);media.removeEventListener(name,ok);media.removeEventListener('error',bad)},ok=()=>{clean();resolve()},bad=()=>{clean();reject(Error('视频读取失败'))};media.addEventListener(name,ok,{once:true});media.addEventListener('error',bad,{once:true});timer=setTimeout(()=>{clean();reject(Error('视频定位超时'))},ms)})}
 async function thumbnails(url,d,job){const v=document.createElement('video');v.muted=true;v.playsInline=true;v.preload='metadata';const c=document.createElement('canvas');c.width=120;c.height=68;const x=c.getContext('2d',{alpha:false});try{const ready=waitEvent(v,'loadeddata',4500);v.src=url;await ready;for(let i=0;i<6;i++){if(job!==thumbJob||busy||batchRunning)return;const t=Math.min(Math.max(0,d-.04),d*(i+.5)/6);if(Math.abs(v.currentTime-t)>.005){const seek=waitEvent(v,'seeked',3500);v.currentTime=t;await seek}if(job!==thumbJob||busy||batchRunning)return;x.drawImage(v,0,0,c.width,c.height);const img=new Image();img.src=c.toDataURL('image/jpeg',.62);img.alt='';$('thumbs').children[i].replaceChildren(img)}if(job===thumbJob)$('thumbStatus').textContent=''}catch{if(job===thumbJob)$('thumbStatus').textContent='缩略帧不可用，仍可通过时间轴及播放点裁剪。'}finally{v.pause();v.removeAttribute('src');v.load()}}
-async function loadFile(f,isDemo=false){if(busy)return;const job=++thumbJob;loadedCurrent=false;confirmedTime=false;isDemoFile=isDemo;source.pause();clearResult();resetThumbs();if(sourceUrl)URL.revokeObjectURL(sourceUrl);file=f;sourceUrl=URL.createObjectURL(f);$('empty').hidden=false;$('export').disabled=true;$('seek').disabled=true;$('play').disabled=true;for(const id of ['trimStartHandle','trimEndHandle','fullTrim','setStart','setEnd'])$(id).disabled=true;trimStart=0;trimEnd=0;originalSizeBlocked=false;const info=evidence.fileInfo(f.name);$('fileInfo').textContent=(isDemo?'合成示例 · ':'')+info.cameraLabel+' · '+f.name;$('start').value=info.time;$('timeHint').textContent=info.time?'文件名时间 '+info.time.replace('T',' ')+'（'+info.cameraLabel+'）。请核对车辆本地时钟及录像时区；文件名不是独立鉴定。':'未识别可信格式的文件名，请以已知原始录像时间手动校准，不能确认时不要生成时间水印。';renderClipList();if(!info.time&&$('stamp').checked)openDialog('timeEditor');$('status').textContent='读取本地视频…';source.src=sourceUrl;source.load();const current=sourceUrl;source.onloadeddata=()=>{if(sourceUrl!==current)return;source.onloadeddata=null;loadedCurrent=true;resize();$('empty').hidden=true;$('seek').disabled=false;$('seek').max=source.duration;$('play').disabled=false;if(Number.isFinite(source.duration)&&source.duration>0){trimStart=0;trimEnd=source.duration;for(const id of ['trimStartHandle','trimEndHandle','fullTrim','setStart','setEnd'])$(id).disabled=false;if(!batchRunning)thumbnails(current,source.duration,job)}$('fileInfo').textContent=(isDemo?'合成示例 · ':'')+info.cameraLabel+' · '+f.name+' · '+source.videoWidth+' × '+source.videoHeight+' · '+timeText(source.duration)+' · '+(f.size/1048576).toFixed(1)+' MB';$('status').textContent=originalSizeBlocked?'原始尺寸超出安全处理上限，请在高级设置选择较小分辨率。':source.duration>180?'请选择不超过3分钟的片段，核对时间后导出。':'拖动时间轴截取片段，核对时间后导出。';updateTrim();render()};source.onerror=()=>{if(sourceUrl===current)$('status').textContent='无法解码该文件，可能已加密或格式不受支持。'};updateTrim()}
-function pickRelated(kind){
- if(batchRunning||busy)return;
- const rows=evidence.relatedClips(clips,file,kind,Number.MAX_SAFE_INTEGER);
- batchSelected=new Set(rows.slice(0,MAX_BATCH).map(r=>r.file));renderClipList();if(rows.length>MAX_BATCH)$('batchSelection').textContent='相关录像多于12段，已优先选中当前时刻及相邻视角中的12段，可手动换选。';
-}
+async function loadFile(f,isDemo=false){if(busy)return;const job=++thumbJob;loadedCurrent=false;confirmedTime=false;isDemoFile=isDemo;source.pause();clearResult();resetThumbs();if(sourceUrl)URL.revokeObjectURL(sourceUrl);file=f;sourceUrl=URL.createObjectURL(f);$('empty').hidden=false;$('export').disabled=true;$('seek').disabled=true;$('play').disabled=true;for(const id of ['trimStartHandle','trimEndHandle','fullTrim','setStart','setEnd'])$(id).disabled=true;trimStart=0;trimEnd=0;originalSizeBlocked=false;const info=evidence.fileInfo(f.name);$('fileInfo').textContent=(isDemo?'合成示例 · ':'')+info.cameraLabel+' · '+f.name;$('start').value=info.time;$('timeHint').textContent=info.time?'文件名时间 '+info.time.replace('T',' ')+'（'+info.cameraLabel+'）。已自动采用文件名时间（默认北京时间）；如有误可修改。文件名不是独立鉴定。':'未识别可信格式的文件名，请以已知原始录像时间手动校准，不能确认时不要生成时间水印。';renderClipList();if(!info.time&&$('stamp').checked)openDialog('timeEditor');$('status').textContent='读取本地视频…';source.src=sourceUrl;source.load();const current=sourceUrl;source.onloadeddata=()=>{if(sourceUrl!==current)return;source.onloadeddata=null;loadedCurrent=true;resize();$('empty').hidden=true;$('seek').disabled=false;$('seek').max=source.duration;$('play').disabled=false;if(Number.isFinite(source.duration)&&source.duration>0){trimStart=0;trimEnd=source.duration;for(const id of ['trimStartHandle','trimEndHandle','fullTrim','setStart','setEnd'])$(id).disabled=false;if(!batchRunning)thumbnails(current,source.duration,job)}$('fileInfo').textContent=(isDemo?'合成示例 · ':'')+info.cameraLabel+' · '+f.name+' · '+source.videoWidth+' × '+source.videoHeight+' · '+timeText(source.duration)+' · '+(f.size/1048576).toFixed(1)+' MB';$('status').textContent=originalSizeBlocked?'原始尺寸超出安全处理上限，请在高级设置选择较小分辨率。':source.duration>180?'请选择不超过3分钟的片段后导出。':'拖动时间轴截取片段后直接导出。';updateTrim();render()};source.onerror=()=>{if(sourceUrl===current)$('status').textContent='无法解码该文件，可能已加密或格式不受支持。'};updateTrim()}
 function renderClipList(){
  const locked=busy||batchRunning;$('clipList').replaceChildren();
  for(const row of clips){
   const wrap=document.createElement('div'),b=document.createElement('button'),title=document.createElement('span'),detail=document.createElement('small'),box=document.createElement('input');
-  wrap.className='clip-row';box.type='checkbox';box.checked=batchSelected.has(row.file);box.disabled=locked||!row.time||row.camera==='unknown';box.setAttribute('aria-label','批量选择 '+row.file.name);
+  wrap.className='clip-row';box.type='checkbox';box.checked=batchSelected.has(row.file);box.disabled=locked||!row.time;box.setAttribute('aria-label','批量选择 '+row.file.name);
   box.onchange=()=>{if(box.checked){if(batchSelected.size>=MAX_BATCH){box.checked=false;$('batchSelection').textContent='每批最多 '+MAX_BATCH+' 段。';return}batchSelected.add(row.file)}else batchSelected.delete(row.file);renderClipList()};
   b.type='button';b.className='secondary';b.disabled=locked;b.setAttribute('aria-current',String(row.file===file));title.textContent=(row.time?row.time.replace('T',' '):'时间未知')+' · '+row.cameraLabel;detail.textContent=row.file.name+' · '+(row.file.size/1048576).toFixed(1)+' MB'+(box.disabled&&!locked?' · 需单片校准':'');b.append(title,detail);
   b.onclick=()=>{if(locked)return;$('clipDialog').close();if(row.file!==file)loadFile(row.file)};
@@ -93,19 +92,16 @@ function renderClipList(){
  $('batchView').hidden=!batchResults.length;$('batchSelection').textContent='已选 '+batchSelected.size+' 段 · 每批最多 '+MAX_BATCH+' 段；时间未知的文件需单片校准。';
  $('batchOpen').disabled=locked||!batchSelected.size||!!batchResults.length||(!fastCapable&&!mime);
  $('batchSelectNone').disabled=locked||!batchSelected.size;
- const candidate=evidence.fileInfo(file?.name||'');$('batchSameTime').disabled=locked||!candidate.time||candidate.camera==='unknown';$('batchNear').disabled=$('batchSameTime').disabled;
 }
-$('batchSameTime').onclick=()=>pickRelated('same-time');$('batchNear').onclick=()=>pickRelated('near-all');
 $('batchSelectNone').onclick=()=>{batchSelected.clear();renderClipList()};
 $('batchView').onclick=()=>{$('clipDialog').close();showBatchResults()};
 $('batchOpen').onclick=()=>{
  if(busy||batchRunning||!batchSelected.size||batchResults.length)return;
  batchRows=clips.filter(r=>batchSelected.has(r.file));
  if(new Set(batchRows.map(r=>r.file.name.toLowerCase())).size!==batchRows.length){$('batchSelection').textContent='存在同名录像，请取消重复文件的选择，避免输出重名。';return}
- $('batchConfirmText').textContent='将独立处理 '+batchRows.length+' 段录像 · '+evidence.offsetLabel(zoneSelect.value)+'。如录像时区不正确，请先返回单片「核对时间」调整。';
- $('batchTimeCheck').checked=false;$('batchStart').disabled=true;$('clipDialog').close();openDialog('batchConfirm');
+ $('batchConfirmText').textContent='将独立处理 '+batchRows.length+' 段录像 · '+evidence.offsetLabel(zoneSelect.value)+'。时间自动来自各文件名，可在单片「修改时间」调整时区。';
+ $('batchStart').disabled=!evidence.offsetLabel(zoneSelect.value);$('clipDialog').close();openDialog('batchConfirm');
 };
-$('batchTimeCheck').onchange=()=>{$('batchStart').disabled=!$('batchTimeCheck').checked||!evidence.offsetLabel(zoneSelect.value)};
 $('file').onchange=e=>{const files=[...e.target.files].filter(f=>!f.type||f.type.startsWith('video/')||/\.(mp4|mov)$/i.test(f.name));if(files.length&&!busy&&!batchRunning){batchSelected.clear();clips=evidence.orderedFiles(files);loadFile(evidence.initialClip(clips).file);if(clips.length>1&&!$('timeEditor').open)openDialog('clipDialog')}e.target.value=''};
 $('demo').onclick=()=>{try{$('helpDialog').close();const b=new Blob([Uint8Array.from(atob(window.DEMO_VIDEO),x=>x.charCodeAt(0))],{type:'video/mp4'});batchSelected.clear();clips=[];loadFile(new File([b],'2026-12-26_17-45-00-front.mp4',{type:'video/mp4'}),true);$('timeHint').textContent='这是合成示例，不是实际行车录像。';}catch{$('status').textContent='示例不可用，请选择本地视频。'}};
 function setBusy(v){busy=v;const locked=v||batchRunning;document.body.classList.toggle('encoding',locked);for(const id of ['file','demo','play','seek','start','zone','confirmTime','stamp','font','corner','stampStyle','quality','encoding','reset','calibrate','advancedOpen',...sliders.map(x=>x[0]),'trimStartHandle','trimEndHandle','fullTrim','setStart','setEnd'])$(id).disabled=locked||(['play','seek','trimStartHandle','trimEndHandle','fullTrim','setStart','setEnd'].includes(id)&&!validVideo());document.querySelectorAll('[data-preset]').forEach(b=>b.disabled=locked);$('trimTrack').setAttribute('aria-disabled',String(locked));$('cancel').hidden=!locked;$('progress').hidden=!locked;renderClipList();updateSummary();enableExport()}
@@ -170,7 +166,7 @@ $('batchClear').onclick=()=>{
  batchResults=[];$('batchResults').replaceChildren();$('batchDialog').close();renderClipList();$('status').textContent='已清除批量输出副本，原录像保留。';
 };
 $('batchStart').onclick=async()=>{
- if(batchRunning||busy||!$('batchTimeCheck').checked||!evidence.offsetLabel(zoneSelect.value)||!batchRows.length||batchRows.length>MAX_BATCH||batchResults.length)return;
+ if(batchRunning||busy||!evidence.offsetLabel(zoneSelect.value)||!batchRows.length||batchRows.length>MAX_BATCH||batchResults.length)return;
  $('batchConfirm').close();clearResult();batchRunning=true;batchCancelled=false;stopRequested=false;let storedBytes=0;const zone=zoneSelect.value,previous={preset:selectedPreset,settings:{...settings},quality:$('quality').value,stamp:$('stamp').checked,encoding:$('encoding').value};
  try{
   // Batch is intentionally conservative: original dimensions, no enhancement, stamp only.
@@ -183,7 +179,7 @@ $('batchStart').onclick=async()=>{
     stopRequested=false;$('status').textContent='读取 '+batchIndex+'/'+batchRows.length+' · '+row.file.name;
     const ready=waitEvent(source,'loadeddata',12000);await loadFile(row.file);await ready;
     if(file!==row.file||!validVideo()||!row.time||parseStart($('start').value)!==parseStart(row.time))throw Error('无法确认本段时间或视频元数据');
-    zoneSelect.value=zone;confirmedTime=true;resize();setBusy(false);checkCancel();
+    zoneSelect.value=zone;confirmedTime=false;resize();setBusy(false);checkCancel();
     if(originalSizeBlocked||source.duration>180.001)throw Error('原始画面超过单段安全上限，请单独裁剪或调整分辨率');
     if(storedBytes+Math.ceil(bitrate()*source.duration/8*1.15)>MAX_BATCH_BYTES)throw Error('预计产生的成片超过本批内存保护上限，请分批处理');
     const range={start:0,end:source.duration},result=await encodeCurrent(range);checkCancel();
